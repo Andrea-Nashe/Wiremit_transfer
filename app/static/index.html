@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wiremit Transfers</title>
+  <style>
+    :root {
+      --bg: #080c0a;
+      --surface: #111915;
+      --border: #1e3326;
+      --green: #22c55e;
+      --green-dark: #16a34a;
+      --text: #e8f5ec;
+      --muted: #86a392;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 2rem 1rem; }
+    .container { max-width: 960px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 1rem; margin-bottom: 2rem; }
+    h1 { margin: 0; color: var(--green); letter-spacing: 0.5px; }
+    .badge { padding: 0.3rem 0.75rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; background: #0f291a; color: var(--green); border: 1px solid var(--green); }
+    .grid { display: grid; grid-template-columns: 1fr 1.6fr; gap: 1.5rem; }
+    @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1.5rem; }
+    h2 { margin-top: 0; font-size: 1.15rem; color: var(--green); }
+    label { display: block; margin-top: 1rem; font-size: 0.85rem; color: var(--muted); }
+    select, input { width: 100%; margin-top: 0.35rem; padding: 0.65rem; border-radius: 6px; border: 1px solid var(--border); background: #0a100d; color: var(--text); font-size: 0.95rem; }
+    select:focus, input:focus { outline: none; border-color: var(--green); }
+    .summary { margin-top: 1rem; padding: 0.85rem; background: #0a100d; border: 1px dashed var(--border); border-radius: 6px; font-size: 0.9rem; }
+    .summary div { display: flex; justify-content: space-between; margin: 0.25rem 0; }
+    .summary .total { color: var(--green); font-weight: 700; border-top: 1px solid var(--border); padding-top: 0.4rem; margin-top: 0.4rem; }
+    button { margin-top: 1.2rem; width: 100%; padding: 0.75rem; border: none; border-radius: 6px; background: var(--green); color: #041208; font-weight: 700; font-size: 0.95rem; cursor: pointer; }
+    button:hover { background: var(--green-dark); }
+    .btn-cancel { margin-top: 0; width: auto; padding: 0.3rem 0.65rem; font-size: 0.78rem; background: transparent; color: var(--danger); border: 1px solid var(--danger); }
+    .btn-cancel:hover { background: var(--danger); color: #fff; }
+    .msg { margin-top: 0.85rem; padding: 0.65rem; border-radius: 6px; font-size: 0.85rem; display: none; }
+    .msg.ok { display: block; background: #0f291a; color: var(--green); border: 1px solid var(--green); }
+    .msg.err { display: block; background: #2a1010; color: #fca5a5; border: 1px solid var(--danger); }
+    .toolbar { display: flex; gap: 0.75rem; align-items: center; margin-bottom: 1rem; }
+    .toolbar select { margin-top: 0; width: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 0.65rem 0.5rem; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    .status { padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: 700; }
+    .status.PENDING { background: #2a240a; color: #facc15; }
+    .status.PAID { background: #0f291a; color: var(--green); }
+    .status.FAILED, .status.CANCELLED { background: #2a1010; color: #f87171; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>WIREMIT TRANSFERS</h1>
+      <span id="healthBadge" class="badge">Checking API...</span>
+    </header>
+
+    <div class="grid">
+      <!-- Create Transfer -->
+      <section class="card">
+        <h2>Send Money (USD)</h2>
+        <form id="transferForm">
+          <label for="customerSelect">Customer</label>
+          <select id="customerSelect" required></select>
+
+          <label for="recipientSelect">Recipient</label>
+          <select id="recipientSelect" required></select>
+
+          <label for="amountInput">Amount (USD 10 – 1,000)</label>
+          <input id="amountInput" type="number" step="0.01" min="10" max="1000" value="100.00" required />
+
+          <div class="summary">
+            <div><span>Transfer Amount</span><span id="sumAmount">$100.00</span></div>
+            <div><span>Wiremit Fee (3%, min $2)</span><span id="sumFee">$3.00</span></div>
+            <div class="total"><span>Total Payable</span><span id="sumTotal">$103.00</span></div>
+          </div>
+
+          <button type="submit">Create Transfer</button>
+          <div id="formMsg" class="msg"></div>
+        </form>
+      </section>
+
+      <!-- Transfer History -->
+      <section class="card">
+        <h2>Customer Transfers</h2>
+        <div class="toolbar">
+          <span style="color: var(--muted); font-size: 0.85rem;">Filter status:</span>
+          <select id="statusFilter">
+            <option value="">All</option>
+            <option value="PENDING">PENDING</option>
+            <option value="PAID">PAID</option>
+            <option value="FAILED">FAILED</option>
+            <option value="CANCELLED">CANCELLED</option>
+          </select>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Amount</th>
+              <th>Fee</th>
+              <th>Total</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="transfersBody"></tbody>
+        </table>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const customerSelect = document.getElementById("customerSelect");
+    const recipientSelect = document.getElementById("recipientSelect");
+    const amountInput = document.getElementById("amountInput");
+    const statusFilter = document.getElementById("statusFilter");
+    const formMsg = document.getElementById("formMsg");
+    const transfersBody = document.getElementById("transfersBody");
+
+    function updatePreview() {
+      const amt = parseFloat(amountInput.value) || 0;
+      const fee = Math.max(Math.round(amt * 0.03 * 100) / 100, 2.0);
+      document.getElementById("sumAmount").textContent = `$${amt.toFixed(2)}`;
+      document.getElementById("sumFee").textContent = `$${fee.toFixed(2)}`;
+      document.getElementById("sumTotal").textContent = `$${(amt + fee).toFixed(2)}`;
+    }
+
+    async function checkHealth() {
+      const badge = document.getElementById("healthBadge");
+      try {
+        const res = await fetch("/health");
+        const data = await res.json();
+        badge.textContent = data.status === "ok" ? "API & DB: Online" : "DB Error";
+      } catch {
+        badge.textContent = "API Offline";
+      }
+    }
+
+    async function loadCustomers() {
+      const res = await fetch("/customers");
+      const customers = await res.json();
+      customerSelect.innerHTML = customers
+        .map(c => `<option value="${c.id}">${c.full_name} (#${c.id})</option>`)
+        .join("");
+      if (customers.length) {
+        await loadRecipients(customers[0].id);
+        await loadTransfers();
+      }
+    }
+
+    async function loadRecipients(customerId) {
+      const res = await fetch(`/customers/${customerId}/recipients`);
+      const recipients = await res.json();
+      recipientSelect.innerHTML = recipients
+        .map(r => `<option value="${r.id}">${r.full_name} (${r.country})</option>`)
+        .join("");
+    }
+
+    async function loadTransfers() {
+      const cid = customerSelect.value;
+      if (!cid) return;
+      const status = statusFilter.value;
+      const url = status ? `/customers/${cid}/transfers?status=${status}` : `/customers/${cid}/transfers`;
+      const res = await fetch(url);
+      const transfers = await res.json();
+
+      if (!transfers.length) {
+        transfersBody.innerHTML = `<tr><td colspan="6" style="color:var(--muted);">No transfers found.</td></tr>`;
+        return;
+      }
+
+      transfersBody.innerHTML = transfers.map(t => `
+        <tr>
+          <td>#${t.id}</td>
+          <td>$${t.amount.toFixed(2)}</td>
+          <td>$${t.fee.toFixed(2)}</td>
+          <td>$${t.total.toFixed(2)}</td>
+          <td><span class="status ${t.status}">${t.status}</span></td>
+          <td>
+            ${t.status === "PENDING"
+              ? `<button class="btn-cancel" onclick="cancelTransfer(${t.id})">Cancel</button>`
+              : `<span style="color:var(--muted);">—</span>`}
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    async function cancelTransfer(id) {
+      const res = await fetch(`/transfers/${id}/cancel`, { method: "PATCH" });
+      if (res.ok) {
+        await loadTransfers();
+      } else {
+        const err = await res.json();
+        alert(err.detail || "Could not cancel transfer.");
+      }
+    }
+
+    document.getElementById("transferForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      formMsg.className = "msg";
+      const payload = {
+        customerId: Number(customerSelect.value),
+        recipientId: Number(recipientSelect.value),
+        amount: parseFloat(amountInput.value),
+      };
+      const res = await fetch("/transfers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (res.status === 201) {
+        formMsg.textContent = `Transfer #${data.id} created (Total: $${data.total.toFixed(2)}).`;
+        formMsg.className = "msg ok";
+        await loadTransfers();
+      } else {
+        formMsg.textContent = data.detail || "Failed to create transfer.";
+        formMsg.className = "msg err";
+      }
+    });
+
+    customerSelect.addEventListener("change", async () => {
+      await loadRecipients(customerSelect.value);
+      await loadTransfers();
+    });
+    statusFilter.addEventListener("change", loadTransfers);
+    amountInput.addEventListener("input", updatePreview);
+
+    checkHealth();
+    loadCustomers();
+    updatePreview();
+  </script>
+</body>
+</html>
