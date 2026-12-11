@@ -1,0 +1,34 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME:-wiremit}
+      POSTGRES_USER: ${DB_USER:-wiremit_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-wiremit_pass}
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-wiremit_user} -d ${DB_NAME:-wiremit}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-wiremit}
+      DB_USER: ${DB_USER:-wiremit_user}
+      DB_PASSWORD: ${DB_PASSWORD:-wiremit_pass}
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
